@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>Roblox Studio Web Bridge</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #121212; color: #eee; max-width: 720px; margin: 40px auto; padding: 0 16px; }
+    textarea { width: 100%; height: 180px; background: #1e1e1e; color: #9cdcfe; border: 1px solid #333; border-radius: 6px; padding: 12px; font-family: Consolas, monospace; font-size: 14px; box-sizing: border-box; }
+    button { margin-top: 12px; padding: 10px 20px; background: #00a2ff; color: #fff; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    button:hover { background: #0088d6; }
+    pre { background: #1a1a1a; border: 1px solid #333; border-radius: 6px; padding: 12px; white-space: pre-wrap; margin-top: 16px; color: #4ec9b0; }
+  </style>
+</head>
+<body>
+  <h2>Roblox Studio 직접 통신 콘솔</h2>
+  <textarea id="codeInput">local part = Instance.new("Part")
+part.Name = "WebCreatedPart"
+part.Size = Vector3.new(6, 2, 6)
+part.Position = Vector3.new(0, 10, 0)
+part.BrickColor = BrickColor.new("Really red")
+part.Anchored = true
+part.Parent = workspace
+return "Created: " .. part:GetFullName()</textarea>
+  <br />
+  <button id="sendBtn">Studio로 코드 실행 전송</button>
+  <pre id="log">대기 중...</pre>
+
+  <script>
+    const SERVER = 'http://127.0.0.1:3000';
+    const logEl = document.getElementById('log');
+
+    document.getElementById('sendBtn').addEventListener('click', async () => {
+      const code = document.getElementById('codeInput').value;
+      logEl.textContent = '명령 전송 중...';
+
+      try {
+        const res = await fetch(`${SERVER}/enqueue`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code })
+        });
+        const { id } = await res.json();
+        logEl.textContent = `Studio 응답 대기 중 (ID: ${id})...`;
+
+        // Studio 실행 결과 폴링
+        const timer = setInterval(async () => {
+          const statusRes = await fetch(`${SERVER}/status/${id}`);
+          const { result } = await statusRes.json();
+          if (result) {
+            clearInterval(timer);
+            logEl.textContent = `[${result.success ? '성공' : '실패'}]\n${result.output}`;
+          }
+        }, 400);
+      } catch (err) {
+        logEl.textContent = '서버 연결 실패: node bridge.js가 실행 중인지 확인하세요.';
+      }
+    });
+  </script>
+</body>
+</html>
